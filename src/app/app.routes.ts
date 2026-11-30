@@ -19,14 +19,30 @@
  * @fileoverview Top-level route definitions for agentic and unstructured trace views.
  */
 
-import { Routes } from '@angular/router';
-import { HomeComponent } from './home/home';
-import { AgenticTracesComponent } from './agentic-traces/agentic-traces';
+import {PlatformLocation} from '@angular/common';
+import {inject} from '@angular/core';
+import {Routes} from '@angular/router';
+import {AgenticTracesComponent} from './agentic-traces/agentic-traces';
+import {isEmbedLocation, parseUrlUiConfig} from './agentic-traces/url-config';
+import {HomeComponent} from './home/home';
+import {parseLocationQueryParams} from './shared/url-params';
 
+/**
+ * Prevents `HomeComponent` from capturing empty hash routes (`''`) when the
+ * app is opened on `/embed?...` or `/?embed=1...` under hash location routing.
+ */
+export function matchHomeRoute(): boolean {
+  const href =
+    inject(PlatformLocation, { optional: true })?.href ??
+    (typeof window !== 'undefined' ? window.location.href : '');
+  if (!href) return true;
+  return !parseUrlUiConfig(parseLocationQueryParams(href), isEmbedLocation(href)).embed;
+}
 
 export const routes: Routes = [
-  { path: '', component: HomeComponent },
+  { path: '', canMatch: [matchHomeRoute], component: HomeComponent },
+  { path: '', component: AgenticTracesComponent },
   { path: 'agentic-traces', component: AgenticTracesComponent },
-
+  { path: 'embed', component: AgenticTracesComponent },
 ];
 
