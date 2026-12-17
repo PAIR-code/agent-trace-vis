@@ -166,11 +166,11 @@
     <div class="example-content">
       <div class="top-line">
         <span class="date" *ngIf="formatDate(ex.date)">{{ formatDate(ex.date) }}</span>
-        <span class="outcome" *ngIf="ex.outcome?.success !== undefined"
+        <span class="outcome" *ngIf="ex.outcome?.success != null"
               [class.pass]="ex.outcome?.success" [class.fail]="!ex.outcome?.success">
           {{ ex.outcome?.success ? 'PASS' : 'FAIL' }}
         </span>
-        <span class="reward" *ngIf="ex.outcome?.reward !== undefined">R: {{ formatReward(ex.outcome!.reward!) }}</span>
+        <span class="reward" *ngIf="ex.outcome?.reward != null">R: {{ formatReward(ex.outcome!.reward!) }}</span>
         <span class="steps" *ngIf="ex.stepCount">{{ ex.stepCount }} {{ ex.stepCount === 1 ? 'step' : 'steps' }}</span>
         <span class="subagent-count" *ngIf="subagentCount(ds, ex) as n"
               [title]="n + ' subagent traces, selected along with this one'">+{{ n }} {{ n === 1 ? 'subagent' : 'subagents' }}</span>
