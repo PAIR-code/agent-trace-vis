@@ -99,7 +99,7 @@ export interface UrlUiConfig {
   toolIcons: boolean;
   /** Subagents drawn inline in their parent's row (`subagents=inline`). */
   subagentsInline: boolean;
-  /** Metadata field whole traces are colored by (`colorBy=<field>`), or null for agent colors. */
+  /** "Color by": a metadata field whole traces are colored by (`colorBy=<field>`), `:agent` / `:model` for agent / model colors, or null for none (one color). */
   colorBy: string | null;
   /** Key rows are sorted by (`sortBy=<key>`, see trace-sort.ts), or null for selection order. */
   sortBy: string | null;

@@ -416,9 +416,13 @@
 .subagents-lane {
   position: relative;
   flex-shrink: 0;
-  background: #e1e6ec; /* cool gray between scratch files and files (channels.ts) */
   pointer-events: auto; /* .row-lanes has pointer-events: none */
   z-index: 10;
+}
+.subagents-lane-bg {
+  position: absolute;
+  inset: 0;
+  background: #e1e6ec; /* cool gray between scratch files and files (channels.ts) */
 }
 .subagents-label { top: 50%; }
 .subagents-svg { position: absolute; top: 0; left: 0; overflow: visible; }
@@ -426,6 +430,9 @@
 .subagent-connector { fill: none; stroke-width: 0.8; opacity: 0.6; }
 .subagent-trunk { fill: none; stroke-width: 0.8; opacity: 0.6; pointer-events: none; }
 .subagent-bar.faded { opacity: 0.3; }
+/* Searching, with no match in the subagent: gray and faint, like unmatched marks. */
+.subagent-bar.dimmed { opacity: 0.25; filter: grayscale(1); }
+.subagent-trunk.dimmed { opacity: 0.15; filter: grayscale(1); }
 .subagent-span { opacity: 0.85; transition: opacity 0.15s ease; }
 .subagent-end { fill: #334155; }
 .subagent-bar:hover .subagent-span,

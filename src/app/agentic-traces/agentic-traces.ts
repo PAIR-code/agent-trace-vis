@@ -56,8 +56,8 @@ import {
   serializeUrlUiConfig,
 } from "./url-config";
 import { WorkspaceService } from "../data/workspace.service";
-import { COLORS, lightenColor } from "./colors";
-import { MetaField, analyzeFields, fieldColorScale, formatMetaValue, scalarMetadata } from "./metadata-fields";
+import { COLORS, lightenColor, paletteColor } from "./colors";
+import { MetaField, MetaValue, analyzeFields, fieldColorScale, formatMetaValue, scalarMetadata } from "./metadata-fields";
 import { TraceSearchReport, traceSearchReports } from "./search-reports";
 import { TOTAL_SORTS, sortTraceIds } from "./trace-sort";
 import type { RowSearchReport } from "./trace-track";
@@ -82,12 +82,37 @@ import { ANNOTATION_BAR_HEIGHT, ChaptersService } from "./chapters.service";
 /** Dev helpers exposed on `window` (a convention shared with the other pages). */
 type DevWindow = Window & { clearCache?: () => void; clearcache?: () => void };
 
-interface LegendEntry {
+/** "Color by" values for agent and model colors ('' is none). Not valid metadata keys, so they can't collide with one. */
+const AGENT_COLOR_BY = ':agent';
+const MODEL_COLOR_BY = ':model';
+/** Every trace's color when "Color by" is none. */
+const NONE_COLOR = '#c98945'; // Caramel
+/** Subagents' color when "Color by" is none: a yellow, so they stand apart from caramel. */
+const NONE_SUBAGENT_COLOR = '#e3bd3f';
+/** Metadata fields that identify examples rather than describe them: offered for sorting, not coloring. */
+const ID_FIELDS = new Set(['example_index', 'example_id']);
+
+/** One swatch in the legend, drawn like the mark it stands for. */
+export interface LegendEntry {
   label: string;
-  subLabel?: string;
-  color: string;
-  isAI: boolean;
+  shape: 'square' | 'circle';
+  fill: string;
   border?: string;
+}
+
+/** The legend's sections (see the legend in agentic-traces.html); empty or false ones are hidden. */
+export interface Legend {
+  conversation: LegendEntry[];
+  /** "Color by" swatches: per agent, per value of a metadata field, or none. */
+  colorTitle: string;
+  colors: LegendEntry[];
+  files: { edits: boolean; reads: boolean; scratch: boolean };
+  /** Inline subagents' color (the first one's), if any are drawn. */
+  subagentColor?: string;
+  /** Color of the first message sent between agents, if any. */
+  messageColor?: string;
+  /** Whether some message shown was never read by a recipient shown (a dashed stub). */
+  unreadMessages: boolean;
 }
 
 
@@ -166,8 +191,14 @@ export class AgenticTracesComponent implements OnInit, OnDestroy {
   /** Marks the enabled searches last ran on (see processTraces). */
   private lastSearchKey = '';
 
-  /** "Color by": a metadata field to color whole traces by, or '' for agent colors. */
+  /**
+   * "Color by": '' for none (every trace in one color, NONE_COLOR),
+   * AGENT_COLOR_BY for agent colors, or a metadata field to color whole
+   * traces by.
+   */
   colorBy = signal('');
+  readonly agentColorBy = AGENT_COLOR_BY;
+  readonly modelColorBy = MODEL_COLOR_BY;
   /** "Sort by": a metadata field or a total (see trace-sort.ts) to order rows by, or '' for selection order. */
   sortBy = signal('');
   sortDesc = signal(false);
@@ -247,29 +278,52 @@ export class AgenticTracesComponent implements OnInit, OnDestroy {
     return traces.filter(t => !t.parentId || !ids.has(t.parentId));
   });
 
-  /** Metadata fields of the selected traces worth coloring by. */
-  colorFields = computed<MetaField[]>(() =>
+  /** Metadata fields of the selected traces worth sorting by. */
+  sortFields = computed<MetaField[]>(() =>
     analyzeFields(this.rootTraces().map(t => scalarMetadata(t.data?.metadata))));
+
+  /** Metadata fields worth coloring by: the sort fields, less example ids and indices. */
+  colorFields = computed<MetaField[]>(() => this.sortFields().filter(f => !ID_FIELDS.has(f.key)));
 
   /** The active color-by field, if it's still offered. */
   colorField = computed(() => this.colorFields().find(f => f.key === this.colorBy()));
 
+  /** Whether traces are in their agents' colors (else one color, or a field's). */
+  colorByAgent = computed(() => this.colorBy() === AGENT_COLOR_BY);
+  colorByModel = computed(() => this.colorBy() === MODEL_COLOR_BY);
+
+  /** The selected traces' models, first seen first; '' if some agent names none. */
+  private models = computed(() => {
+    const models = new Set<string>();
+    for (const t of this.selectedTraces()) for (const a of t?.agents ?? []) models.add(a.model || '');
+    return [...models];
+  });
+
+  /** "Color by" model: each model's color, from the categorical palette ('' gets NONE_COLOR). */
+  modelColors = computed<Map<string, string> | undefined>(() => {
+    if (!this.colorByModel()) return undefined;
+    const named = this.models().filter(m => m);
+    return new Map([['', NONE_COLOR], ...named.map((m, i): [string, string] => [m, paletteColor(i)])]);
+  });
+
   /**
    * Each selected trace's color under "Color by": its root trace's value, on
-   * the field's scale; subagents get a lighter shade of their run's color.
+   * the field's scale (or NONE_COLOR for none); subagents get a lighter shade
+   * of their run's color (NONE_SUBAGENT_COLOR for none). Undefined for agent
+   * and model colors.
    */
   traceColors = computed<Map<string, string> | undefined>(() => {
+    if (this.colorByAgent() || this.colorByModel()) return undefined;
     const field = this.colorField();
-    if (!field) return undefined;
-    const scale = fieldColorScale(field);
+    const scale = field ? fieldColorScale(field) : () => NONE_COLOR;
     const traces = this.definedSelectedTraces();
     const byId = new Map(traces.map(t => [t.id, t]));
     const colors = new Map<string, string>();
     for (const t of traces) {
       let root = t;
       for (let i = 0; i < 20 && root.parentId && byId.has(root.parentId); i++) root = byId.get(root.parentId)!;
-      const color = scale(scalarMetadata(root.data?.metadata)?.[field.key]);
-      colors.set(t.id, root === t ? color : lightenColor(color, 0.35));
+      const color = scale(field ? scalarMetadata(root.data?.metadata)?.[field.key] : undefined);
+      colors.set(t.id, root === t ? color : field ? lightenColor(color, 0.35) : NONE_SUBAGENT_COLOR);
     }
     return colors;
   });
@@ -360,70 +414,61 @@ export class AgenticTracesComponent implements OnInit, OnDestroy {
     return new Set(ids.size === 0 ? [] : this.links().filter(l => l.markIds.some(id => ids.has(id))).map(l => l.id));
   });
 
-  legendEntries = computed<LegendEntry[]>(() => {
-    const traces = this.selectedTraces();
+  legend = computed<Legend>(() => {
     const field = this.colorField();
-    const modelEntries: LegendEntry[] = field ? this.colorLegend(field) : [];
-    // One entry per agent name (agents of the same name share a color); its
-    // models, in first-seen order, go in the sub-label.
-    const modelsByName = new Map<string, string[]>();
-
-    for (const trace of field ? [] : traces) {
-      for (const a of trace?.agents ?? []) {
-        let models = modelsByName.get(a.name);
-        if (!models) {
-          models = [];
-          modelsByName.set(a.name, models);
-          modelEntries.push({ label: a.name, color: a.color, isAI: true });
+    const byAgent = this.colorByAgent();
+    const modelColors = this.modelColors();
+    let colors: LegendEntry[] = [];
+    if (field) {
+      colors = this.colorLegend(field);
+    } else if (modelColors) {
+      colors = this.models().map(m => ({ label: m || '(no model)', shape: 'square', fill: modelColors.get(m)! }));
+    } else if (byAgent) {
+      // One entry per agent name: agents of the same name share a color.
+      const names = new Set<string>();
+      for (const trace of this.selectedTraces()) {
+        for (const a of trace?.agents ?? []) {
+          if (names.has(a.name)) continue;
+          names.add(a.name);
+          colors.push({ label: a.name, shape: 'square', fill: a.color });
         }
-        if (a.model && !models.includes(a.model)) models.push(a.model);
       }
     }
-    for (const entry of modelEntries) {
-      const models = modelsByName.get(entry.label) ?? [];
-      if (models.length === 0) continue;
-      const shown = models.slice(0, 3).join(', ');
-      entry.subLabel = `(${shown}${models.length > 3 ? `, +${models.length - 3} more` : ''})`;
-    }
+    const agentColor = colors[0]?.fill ?? (byAgent ? COLORS.AGENT : NONE_COLOR);
 
-    if (modelEntries.length === 0) {
-      modelEntries.push({ label: "Agent", color: COLORS.AGENT, isAI: true });
-    }
-
-    const currentAgentColor = modelEntries[0]?.color || COLORS.AGENT;
-
-    return [
-      {
-        label: "User",
-        color: COLORS.USER_BG,
-        isAI: false,
-        border: `1px solid ${COLORS.USER_BORDER}`,
+    const layouts = this.traceLayouts();
+    const marks = layouts.flatMap(t => [...t.marks, ...(t.subagents?.marks ?? [])]).filter(m => !m.hidden);
+    const rows = layouts.flatMap(t => t.files.rows);
+    const firstMessage = marks.find(m => m.look.icon === 'message-send' || m.look.icon === 'message-receive');
+    return {
+      conversation: [
+        { label: 'User', shape: 'square', fill: COLORS.USER_BG, border: `1.5px solid ${COLORS.USER_BORDER}` },
+        { label: 'Agent', shape: 'square', fill: agentColor },
+        { label: 'Harness', shape: 'circle', fill: COLORS.USER_BG, border: `1.5px solid ${agentColor}` },
+        { label: 'Error', shape: 'circle', fill: COLORS.ERROR_LIGHT },
+        { label: 'Tool call', shape: 'circle', fill: COLORS.USER_BG, border: `1.5px solid ${COLORS.TOOL_LINE}` },
+      ],
+      colorTitle: field ? field.key : modelColors ? 'Model' : 'Agent',
+      colors,
+      files: {
+        edits: rows.some(r => r.edits.length > 0),
+        reads: rows.some(r => r.views.length > 0),
+        scratch: marks.some(m => m.look.icon === 'artifact'),
       },
-      ...modelEntries,
-      {
-        label: "Harness",
-        color: COLORS.USER_BG,
-        isAI: false,
-        border: `1.5px solid ${currentAgentColor}`,
-      },
-      { label: "Error", color: COLORS.ERROR_LIGHT, isAI: false },
-      { label: "Tool", color: COLORS.USER_BG, isAI: false },
-    ];
+      subagentColor: layouts.find(t => t.subagents?.bars.length)?.subagents?.bars[0].color,
+      messageColor: firstMessage ? (firstMessage.color ?? agentColor) : undefined,
+      unreadMessages: this.links().some(l => l.kind === 'unread'),
+    };
   });
 
   /** Legend entries for "Color by": each value present, or a numeric field's range. */
   private colorLegend(field: MetaField): LegendEntry[] {
     const scale = fieldColorScale(field);
-    if (field.kind === 'numeric') {
-      return [
-        { label: `${field.key}: ${formatMetaValue(field.min)}`, color: scale(field.min), isAI: true },
-        { label: `${field.key}: ${formatMetaValue(field.max)}`, color: scale(field.max), isAI: true },
-      ];
-    }
+    const entry = (v: MetaValue | undefined): LegendEntry => ({ label: formatMetaValue(v), shape: 'square', fill: scale(v) });
+    if (field.kind === 'numeric') return [entry(field.min), entry(field.max)];
     const present = new Set(this.rootTraces().map(t => scalarMetadata(t.data?.metadata)?.[field.key]));
-    const entries: LegendEntry[] = field.values.filter(v => present.has(v))
-      .map(v => ({ label: `${field.key}: ${formatMetaValue(v)}`, color: scale(v), isAI: true }));
-    if (present.has(undefined)) entries.push({ label: `${field.key}: (none)`, color: scale(undefined), isAI: true });
+    const entries = field.values.filter(v => present.has(v)).map(entry);
+    if (present.has(undefined)) entries.push(entry(undefined));
     return entries;
   }
 
@@ -888,6 +933,7 @@ export class AgenticTracesComponent implements OnInit, OnDestroy {
       stretch: this.stretch(),
       subagentsInline: this.subagentsInline(),
       traceColors: this.traceColors(),
+      modelColors: this.modelColors(),
     });
 
     this.traceLayouts.set(layout.traces);

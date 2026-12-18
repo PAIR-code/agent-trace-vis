@@ -237,4 +237,6 @@ export interface LayoutParams {
   subagentsInline?: boolean;
   /** "Color by": each trace's color (by entry id), replacing its agents' colors. */
   traceColors?: Map<string, string>;
+  /** "Color by" model: each model's color ('' for steps with none), replacing agent colors. */
+  modelColors?: Map<string, string>;
 }

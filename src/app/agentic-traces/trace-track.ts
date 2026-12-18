@@ -312,16 +312,35 @@ export class TraceTrackComponent {
     const sub = this.trace().subagents;
     if (!sub) return [];
     const top = -(this.geometry().height - this.laneCenter('agent'));
-    const byX = new Map<number, { x: number; y1: number; y2: number; color: string }>();
+    const byX = new Map<number, { x: number; y1: number; y2: number; color: string; ids: string[] }>();
     for (const bar of sub.bars) {
       const key = Math.round(bar.launchX);
       const y2 = this.subagentRowCenter(bar.row);
       const trunk = byX.get(key);
-      if (trunk) trunk.y2 = Math.max(trunk.y2, y2);
-      else byX.set(key, { x: bar.launchX, y1: top, y2, color: bar.color });
+      if (trunk) {
+        trunk.y2 = Math.max(trunk.y2, y2);
+        trunk.ids.push(bar.id);
+      } else {
+        byX.set(key, { x: bar.launchX, y1: top, y2, color: bar.color, ids: [bar.id] });
+      }
     }
     return [...byX.values()];
   });
+
+  /** Trace ids of the inline subagents with a search match among their marks. */
+  matchedSubagents = computed(() => {
+    const colors = this.searchColors();
+    const ids = new Set<string>();
+    for (const m of this.trace().subagents?.marks ?? []) if (colors.has(m.id)) ids.add(m.traceId);
+    return ids;
+  });
+
+  /** While searching: whether none of these inline subagents has a match, so they fade with the rest. */
+  subagentsDimmed(ids: string[]): boolean {
+    if (!this.searching()) return false;
+    const matched = this.matchedSubagents();
+    return !ids.some(id => matched.has(id));
+  }
 
   /**
    * Trace id of the inline subagent being hovered: hovering its bar or any of

@@ -251,6 +251,13 @@ export interface MarkTraceInput {
   axisGapsAfter?: Map<ReasoningTraceStep, number>;
   /** "Color by": one color for the whole trace, in place of each step's agent color. */
   colorOverride?: string;
+  /** "Color by" model: colors by model ('' for none), in place of each step's agent color. */
+  modelColors?: Map<string, string>;
+}
+
+/** A step's color under "Color by" model, or undefined when not coloring by model. */
+export function modelColor(trace: MarkTraceInput, step: ReasoningTraceStep): string | undefined {
+  return trace.modelColors?.get(step.model || trace.model || '');
 }
 
 /** Epoch ms of an ISO timestamp; NaN if missing. */
@@ -314,7 +321,7 @@ export function buildMarks(trace: MarkTraceInput, axis: XAxis, mode: AxisMode,
   trace.steps.forEach((step, i) => {
     const [start, end] = stepRange(trace.steps, i, mode, before, tokenTypes);
     before = mode !== 'time' ? end + (trace.axisGapsAfter?.get(step) ?? 0) : 0;
-    const stepColor = trace.colorOverride ?? (step.color || getAgentColor(step.agentName || trace.agentName, step.model || trace.model));
+    const stepColor = trace.colorOverride ?? modelColor(trace, step) ?? (step.color || getAgentColor(step.agentName || trace.agentName, step.model || trace.model));
     const stepX0 = axis.toX(start);
     const stepX1 = axis.toX(end);
 

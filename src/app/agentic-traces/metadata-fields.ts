@@ -39,7 +39,11 @@ const STRUCTURAL_KEYS = new Set([
   'reasoning_tokens', 'turn_token_usage',
 ]);
 
-/** The simple values in a trace's metadata, by key. */
+/**
+ * The simple values in a trace's metadata, by key. A `team` entry (an object;
+ * see trace-extensions.ts) becomes its team's label, so traces can be grouped,
+ * colored, or sorted by team.
+ */
 export function scalarMetadata(meta: unknown): Record<string, MetaValue> | undefined {
   if (!meta || typeof meta !== 'object') return undefined;
   const out: Record<string, MetaValue> = {};
@@ -50,7 +54,24 @@ export function scalarMetadata(meta: unknown): Record<string, MetaValue> | undef
       out[k] = v;
     }
   }
+  const team = teamLabel((meta as Record<string, unknown>)['team']);
+  if (team !== undefined) out['team'] = team;
   return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/**
+ * A team's label: "Step 9 · Team 01" from its optional `step` and
+ * `team_number`, else its id. Undefined if `v` isn't a team entry.
+ */
+function teamLabel(v: unknown): string | undefined {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+  const t = v as Record<string, unknown>;
+  if (typeof t['id'] !== 'string' || !t['id']) return undefined;
+  const num = t['team_number'];
+  if (typeof num !== 'number' && typeof num !== 'string') return t['id'].slice(0, 12);
+  const team = `Team ${String(num).padStart(2, '0')}`;
+  const step = t['step'];
+  return typeof step === 'number' || typeof step === 'string' ? `Step ${step} · ${team}` : team;
 }
 
 export interface MetaField {

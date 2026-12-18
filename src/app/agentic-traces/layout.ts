@@ -24,7 +24,7 @@
 import { AxisMode, ReasoningTrace, ReasoningTraceNode, ReasoningTraceStep, BASE_OFFSET, InlineSubagents, LayoutOutput, LayoutParams, MAX_SUBAGENT_ROWS, TraceEntry, TraceLayout } from './layout-types';
 import { getAgentColor } from './colors';
 import { stepAxisLength, stepAxisTokens } from './layout-utils';
-import { Mark, MarkTraceInput, buildMarks } from './marks';
+import { Mark, MarkTraceInput, buildMarks, modelColor } from './marks';
 import { buildBackboneLines } from './backbone-builder';
 import { channelCenter, TRACK_HEIGHT } from './channels';
 import { XAxis, buildAxis, findUserWaitGaps, fillScaleMultiplier, computeTicks } from './x-scale';
@@ -62,13 +62,15 @@ export function hasTimestamps(data: ReasoningTrace | null | undefined): boolean 
   return !!data?.steps?.some(s => s.timestamp || s.completedAt);
 }
 
-function getTraceMetadata(trace: TraceEntry, mode: AxisMode, tokenTypes?: Set<string>, colorOverride?: string): TraceMeta {
+function getTraceMetadata(trace: TraceEntry, mode: AxisMode, tokenTypes?: Set<string>, colorOverride?: string,
+                          modelColors?: Map<string, string>): TraceMeta {
   const data = (trace.data as ReasoningTrace) || {};
   const steps = data.steps || [];
 
   const agentName = (data as any)?.agent?.name || 'Agent';
   const model = (data as any)?.agent?.model || steps.find(s => s.model)?.model;
-  const agentColor = colorOverride ?? (steps.find(s => s.color)?.color || getAgentColor(agentName, model));
+  const agentColor = colorOverride ?? modelColors?.get(model || '') ??
+    (steps.find(s => s.color)?.color || getAgentColor(agentName, model));
 
   let startTime = 0;
   let duration = 0;
@@ -96,6 +98,7 @@ function getTraceMetadata(trace: TraceEntry, mode: AxisMode, tokenTypes?: Set<st
     teamId: trace.teamId,
     fileEvents, artifactNodes: artifactNodes(fileEvents),
     ...(colorOverride ? { colorOverride } : {}),
+    ...(modelColors ? { modelColors } : {}),
   };
 }
 
@@ -226,7 +229,7 @@ export function layoutTraces(params: LayoutParams): LayoutOutput {
   const metas = [...selectedTraceIds]
     .map(id => traces.find(t => t.id === id))
     .filter((trace): trace is TraceEntry => !!trace?.data)
-    .map(trace => getTraceMetadata(trace, mode, selectedTokenTypes, params.traceColors?.get(trace.id)));
+    .map(trace => getTraceMetadata(trace, mode, selectedTokenTypes, params.traceColors?.get(trace.id), params.modelColors));
   // By default, user wait gaps in time mode are compressed/hidden; checking "Show user wait" shows them uncompressed.
   const compressGaps = !showUserWait && mode === 'time';
 
@@ -274,7 +277,7 @@ export function layoutTraces(params: LayoutParams): LayoutOutput {
       const startX = launch ? launch.x + launch.width / 2
         : m.parent ? (drawnX.length > 0 ? Math.min(...drawnX) : BASE_OFFSET) : BASE_OFFSET;
       const backbone = buildBackboneLines(m.meta.id, channelCenter('agent'), axis.gaps, m.maxX, m.meta.agentColor, m.marks, startX,
-        !!m.meta.colorOverride);
+        !!m.meta.colorOverride, m.meta.modelColors ? k => modelColor(m.meta, k.stepRef) : undefined);
       return { meta: m.meta, marks: m.marks, backbone, depth: m.depth, groupId,
                parent: m.parent ? { id: m.parent.id, x: startX } : undefined,
                launchId: launch?.id,

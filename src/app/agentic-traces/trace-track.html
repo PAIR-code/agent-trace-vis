@@ -238,15 +238,18 @@
 @if (trace().subagents; as sub) {
   @if (expanded()) {
     <div class="subagents-lane" [style.width.px]="width()" [style.height.px]="subagentLaneHeight(sub.rows)">
+      <!-- Background only, so dimming it during search leaves matched bars untouched -->
+      <div class="subagents-lane-bg" [class.layer-dimmed]="searching()"></div>
       <span class="lane-label subagents-label">subagents ({{ sub.bars.length }})</span>
       <svg class="subagents-svg" [attr.width]="width()" [attr.height]="subagentLaneHeight(sub.rows)">
         <!-- One trunk per launch point, down from the agent line; each bar joins it with a stub -->
         @for (t of subagentTrunks(); track t.x) {
-          <path class="subagent-trunk" [attr.stroke]="t.color" [attr.d]="'M ' + t.x + ' ' + t.y1 + ' V ' + t.y2" />
+          <path class="subagent-trunk" [class.dimmed]="subagentsDimmed(t.ids)" [attr.stroke]="t.color" [attr.d]="'M ' + t.x + ' ' + t.y1 + ' V ' + t.y2" />
         }
         @for (bar of sub.bars; track bar.id) {
           <g class="subagent-bar" [class.is-hovered]="!!bar.mark && hoveredSubagent() === bar.mark.traceId"
              [class.faded]="!!hoveredSubagent() && hoveredSubagent() !== bar.mark?.traceId"
+             [class.dimmed]="subagentsDimmed([bar.id])"
              [class.selected]="isSubagentSelected(bar)"
              (click)="onSelect(bar.mark, $event)"
              (mouseenter)="markHover.emit(bar.mark?.id ?? null)"

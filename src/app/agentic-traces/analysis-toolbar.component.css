@@ -56,7 +56,7 @@ app-search-bar {
   font-size: 0.6rem;
   letter-spacing: 0.04em;
   line-height: 1;
-  color: rgba(255, 255, 255, 0.5);
+  color: rgba(255, 255, 255, 0.72);
   white-space: nowrap;
   user-select: none;
 }
@@ -153,9 +153,14 @@ app-search-bar {
   filter: brightness(1.15);
 }
 
+/*
+ * Off: an outlined chip. Kept near full strength so it reads against the dark
+ * header; a faint fill lifts it off the background.
+ */
 .layer-chip.disabled {
-  opacity: 0.5;
-  color: rgba(255, 255, 255, 0.7);
+  opacity: 0.9;
+  color: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.06);
 }
 
 .layer-chip.loading {
@@ -215,7 +220,7 @@ app-search-bar {
 .chip-toggle, .chip-remove {
   background: none;
   border: none;
-  color: rgba(255, 255, 255, 0.7);
+  color: rgba(255, 255, 255, 0.85);
   cursor: pointer;
   font-size: 0.7rem;
   padding: 0 2px;

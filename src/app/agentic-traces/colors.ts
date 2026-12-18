@@ -94,12 +94,12 @@ const AGENT_COLORS: Record<string, string> = {
   'agent': '#e9a944',           // Default Agent color
 };
 
-// Muted, earthy categorical palette (the first four are the core colors)
+// Muted, earthy categorical palette (the first three are the core colors). No
+// reds or red-oranges: those read as errors.
 const DISTINCT_PALETTE = [
   '#5fa592', // Sage
   '#e9a944', // Muted Mustard
   '#6a85c2', // Slate Blue
-  '#e06a43', // Terracotta / Coral
   '#a86fb5', // Dusty Plum
   '#9aa83f', // Olive
   '#3a9bab', // Teal
@@ -107,8 +107,12 @@ const DISTINCT_PALETTE = [
   '#c98945', // Caramel
   '#6db35a', // Moss Green
   '#4e66b0', // Indigo Slate
-  '#b8553f', // Brick
 ];
+
+/** The i-th color of the categorical palette, wrapping around (e.g. "Color by" model). */
+export function paletteColor(i: number): string {
+  return DISTINCT_PALETTE[i % DISTINCT_PALETTE.length];
+}
 
 export function getAgentColor(agentName?: string | null, model?: string | null): string {
   const cleanAgent = (agentName || 'Agent').trim();

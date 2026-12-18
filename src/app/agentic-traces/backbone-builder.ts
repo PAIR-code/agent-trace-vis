@@ -28,12 +28,13 @@ import { Mark } from './marks';
 import { GapRect } from './x-scale';
 
 /** Color of the step whose latest drawn mark starts at or before x. */
-function getSegmentColor(x: number, marks: Mark[], defaultColor: string): string {
+function getSegmentColor(x: number, marks: Mark[], defaultColor: string,
+                         colorOf: (m: Mark) => string | undefined): string {
   let activeColor = defaultColor;
   let maxNodeX = -1;
   for (const n of marks) {
     if (n.hidden) continue;
-    const stepColor = n.stepRef.color;
+    const stepColor = colorOf(n);
     if (stepColor && n.x <= x && n.x >= maxNodeX) {
       maxNodeX = n.x;
       activeColor = stepColor;
@@ -53,6 +54,8 @@ export function buildBackboneLines(
   startX: number = BASE_OFFSET,
   /** "Color by": draw the whole line in `lineColor`, not each step's agent color. */
   uniformColor = false,
+  /** A mark's step color, for the line under it; by default the step's own (agent) color. */
+  colorOf: (m: Mark) => string | undefined = m => m.stepRef.color,
 ): BackboneLine[] {
   const lines: BackboneLine[] = [];
 
@@ -80,7 +83,7 @@ export function buildBackboneLines(
   }
 
   backboneSegments.forEach((seg, segIndex) => {
-    const segColor = uniformColor ? lineColor : getSegmentColor(seg.x1, marks, lineColor);
+    const segColor = uniformColor ? lineColor : getSegmentColor(seg.x1, marks, lineColor, colorOf);
     const path = `M ${seg.x1} ${cy} L ${seg.x2} ${cy}`;
     const strokeDasharray = seg.type === 'dotted' ? '4,6' : undefined;
 

@@ -27,7 +27,7 @@
         <div class="chip-group-chips">
           <div *ngFor="let layer of group.layers; trackBy: trackByLayerId"
                class="layer-chip"
-               [style.background]="layer.enabled ? layer.color : 'transparent'"
+               [style.background]="layer.enabled ? layer.color : null"
                [style.borderColor]="layer.color"
                [class.disabled]="!layer.enabled"
                [class.loading]="layer.loading"
