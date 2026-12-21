@@ -322,6 +322,7 @@ export class ExamplesSidebarComponent {
     return top.filter(ex =>
       `#${ex.index}`.includes(q) ||
       this.workspace.titleOf(ds.key, ex).toLowerCase().includes(q) ||
+      (ex.description?.toLowerCase().includes(q) ?? false) ||
       (ex.id?.toLowerCase().includes(q) ?? false));
   }
 
@@ -331,7 +332,11 @@ export class ExamplesSidebarComponent {
    */
   rowTooltip(ds: LoadedDataset, ex: ExampleSummary): string {
     const title = this.workspace.titleOf(ds.key, ex);
+    const desc = ex.description?.trim();
     const id = ex.id && ex.id !== title ? `\n${ex.id}` : '';
+    if (desc && desc !== title) {
+      return `#${ex.index} ${desc}\n\nPrompt: ${title}${id}`;
+    }
     return `#${ex.index} ${title}${id}`;
   }
 
@@ -390,7 +395,7 @@ export class ExamplesSidebarComponent {
 
   startRename(ds: LoadedDataset, ex: ExampleSummary, event: MouseEvent): void {
     event.stopPropagation();
-    this.renameDraft = this.workspace.titleOf(ds.key, ex);
+    this.renameDraft = this.workspace.displayTitleOf(ds.key, ex);
     this.renaming.set(`${ds.key}#${ex.index}`);
   }
 

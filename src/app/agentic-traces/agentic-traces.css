@@ -172,6 +172,46 @@ app-analysis-toolbar {
   font-weight: 600;
 }
 
+.cohort-note-banner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 8px 16px 0 16px;
+  padding: 7px 10px 7px 12px;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #1e293b;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  flex-shrink: 0;
+}
+
+.cohort-note-banner.in-embed {
+  margin-right: 184px;
+}
+
+.cohort-note-text {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.cohort-note-dismiss {
+  flex-shrink: 0;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-size: 1rem;
+  line-height: 1;
+  padding: 0 2px;
+  cursor: pointer;
+}
+
+.cohort-note-dismiss:hover {
+  color: #0f172a;
+}
+
 /* ── Legend ── */
 .legend-bar {
   display: flex;
@@ -310,8 +350,8 @@ app-analysis-toolbar {
   margin-top: 1px;
 }
 .legend-glyph.file-edit { width: 6px; height: 12px; margin: 0 2px; background: #334155; opacity: 0.65; border-radius: 1px; }
-.legend-glyph.file-read { width: 10px; height: 10px; margin-top: 2px; border-radius: 50%; background: #ffffff; border: 1.5px solid #334155; opacity: 0.8; }
-.legend-glyph.file-scratch { width: 6px; height: 12px; margin: 0 2px; background: #ffffff; border: 1px solid #c4c9d0; border-radius: 1.5px; }
+.legend-glyph.file-read { width: 10px; height: 10px; margin-top: 2px; border-radius: 50%; background: #fff; border: 1.5px solid #334155; opacity: 0.8; }
+.legend-glyph.file-scratch { width: 6px; height: 12px; margin: 0 2px; background: #fff; border: 1px solid #c4c9d0; border-radius: 1.5px; }
 
 .legend-link-glyph { flex-shrink: 0; overflow: visible; }
 
@@ -620,6 +660,30 @@ app-analysis-toolbar {
   color: #fff;
 }
 .color-by-select option { color: #111827; }
+
+/* Trace description card at the top of the right conversation panel. */
+.trace-description-card {
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  background: #f8fafc;
+}
+.trace-description-label {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #64748b;
+  margin-bottom: 4px;
+}
+.trace-description-text {
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: #1e293b;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
 
 /* Search reports: the side panel section and the dot hover card. */
 .search-reports { margin-bottom: 8px; }

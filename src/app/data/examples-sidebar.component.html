@@ -12,7 +12,7 @@
         <button type="button" class="mini-btn" [disabled]="workspace.totalSelected() === 0"
                 title="Deselect every example" (click)="workspace.clearSelection()">Deselect all</button>
       </div>
-      <input type="text" class="filter" placeholder="Filter by #index, title, id, or dataset…"
+      <input type="text" class="filter" placeholder="Filter by #index, description, title, id, or dataset…"
              [ngModel]="filter()" (ngModelChange)="filter.set($event)" />
     </div>
 
@@ -184,7 +184,7 @@
              (keydown.enter)="finishRename(ds, ex)" (keydown.escape)="cancelRename()"
              (blur)="finishRename(ds, ex)" />
       <ng-template #titleView>
-        <div class="example-title" [title]="rowTooltip(ds, ex)">{{ workspace.titleOf(ds.key, ex) }}</div>
+        <div class="example-title" [title]="rowTooltip(ds, ex)">{{ workspace.displayTitleOf(ds.key, ex) }}</div>
       </ng-template>
     </div>
   </div>

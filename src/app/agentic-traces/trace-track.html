@@ -1,12 +1,12 @@
 <!-- Title row: clicking anywhere on it (text or chevron) expands / collapses the row -->
 <div class="row-trace-title" [class.is-subagent]="trace().depth > 0" [style.left.px]="trace().parent ? trace().parent!.x + 8 : 0"
      (click)="onToggleExpand($event)">
-  <span class="row-trace-title-text" [title]="trace().title"
+  <span class="row-trace-title-text" [title]="rowTooltip()"
         [class.trace-level-match]="!!traceLevelColor()" [style.--match-color]="traceLevelColor()">
     @if (trace().depth > 0) {
       <span class="subagent-tag">[subagent]</span>
     }
-    {{ trace().title }}
+    {{ rowLabel() }}
   </span>
   <!-- One dot per enabled semantic search: filled = found, hollow = not found, pulsing = running. Hover: report; click: open it in the side panel. -->
   @if (searchReports().length > 0) {

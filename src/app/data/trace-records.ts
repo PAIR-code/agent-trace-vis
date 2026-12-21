@@ -20,6 +20,7 @@
 import type { TraceRecord } from '../agentic-traces/trace';
 import type { ExampleSummary } from './trace-source';
 import { scalarMetadata } from '../agentic-traces/metadata-fields';
+import { traceExtensions } from '../agentic-traces/trace-extensions';
 
 /** Summary fields read from a full trace record. */
 export function summarizeRecord(index: number, record: TraceRecord, fallbackTitle = ''): ExampleSummary {
@@ -29,6 +30,8 @@ export function summarizeRecord(index: number, record: TraceRecord, fallbackTitl
     title: (firstLine || fallbackTitle || record.trace_id || `#${index}`).slice(0, 300),
     stepCount: record.steps?.length ?? 0,
   };
+  const description = traceExtensions(record).description;
+  if (description) summary.description = description;
   const id = record.trace_id || record.session_id;
   if (id) summary.id = id;
   const date = record.timestamp_start || record.steps?.[0]?.timestamp;

@@ -65,6 +65,8 @@ export enum ReasoningStepType {
 export interface ReasoningTrace {
   id: string;
   title: string;
+  /** Optional carried summary of the trace (from metadata/outcome description or URL). */
+  description?: string;
   steps: ReasoningTraceStep[];
   metadata?: Record<string, any>;
   agentColor?: string;
@@ -92,6 +94,10 @@ import { TokenUsage } from './trace';
 export interface TraceEntry {
   id: string;
   title: string;
+  /** Optional carried summary of the trace (from metadata/outcome description or URL). */
+  description?: string;
+  /** True when the user explicitly renamed this trace in the browser. */
+  renamed?: boolean;
   /** Source URL of the trace file. */
   file: string;
   /** Null if the trace failed to load. */
@@ -156,6 +162,10 @@ export interface BackboneLine {
 export interface TraceLayout {
   id: string;
   title: string;
+  /** Optional carried summary shown as the primary row label unless renamed. */
+  description?: string;
+  /** True when the user explicitly renamed this trace in the browser. */
+  renamed?: boolean;
   agentColor: string;
   marks: Mark[];
   backbone: BackboneLine[];

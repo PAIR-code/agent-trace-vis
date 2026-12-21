@@ -41,6 +41,8 @@ const CONTENT_MARGIN = 40;
 
 interface TraceMeta extends MarkTraceInput {
   title: string;
+  description?: string;
+  renamed?: boolean;
   data: ReasoningTrace;
   agentColor: string;
   /** Axis origin: first timestamp (time mode) or 0 (tokens / sequence mode). */
@@ -92,8 +94,11 @@ function getTraceMetadata(trace: TraceEntry, mode: AxisMode, tokenTypes?: Set<st
 
   const fileEvents = extractFileEvents(data);
 
+  const description = trace.description ?? data.description;
   return {
-    id: trace.id, title: trace.title, data, steps, agentName, model, agentColor, startTime, duration, maxStepTokens,
+    id: trace.id, title: trace.title, ...(description ? { description } : {}),
+    ...(trace.renamed ? { renamed: true } : {}),
+    data, steps, agentName, model, agentColor, startTime, duration, maxStepTokens,
     parentId: trace.parentId, parentToolCallId: trace.parentToolCallId, sourceId: data.sourceId,
     teamId: trace.teamId,
     fileEvents, artifactNodes: artifactNodes(fileEvents),
@@ -340,6 +345,8 @@ export function layoutTraces(params: LayoutParams): LayoutOutput {
       return {
         id: meta.id,
         title: meta.title,
+        ...(meta.description ? { description: meta.description } : {}),
+        ...(meta.renamed ? { renamed: true } : {}),
         agentColor: meta.agentColor,
         marks,
         backbone,
