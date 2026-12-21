@@ -188,6 +188,8 @@ export class AgenticTracesComponent implements OnInit, OnDestroy {
   subagentsInline = signal(false);
   /** The top bar's "More settings" panel is open. */
   settingsOpen = signal(false);
+  /** Optional cohort context note shown above the timeline (from `note=` URL param). */
+  cohortNote = signal<string | null>(null);
   /** Marks the enabled searches last ran on (see processTraces). */
   private lastSearchKey = '';
 
@@ -504,6 +506,13 @@ export class AgenticTracesComponent implements OnInit, OnDestroy {
     return trace?.title || '';
   });
 
+  /** Carried summary for the active trace (shown in a card at the top of the conversation panel). */
+  activeTraceDescription = computed(() => {
+    const activeId = this.activeTraceId();
+    const trace = this.traces().find((t) => t.id === activeId);
+    return (trace?.description || trace?.data?.description || '').trim();
+  });
+
   /** Side-panel messages for the active trace. Search matches are highlighted in the text only. */
   threadMessages = computed(() => groupThreadMessages(this.activeTraceId(), this.marks()));
 
@@ -568,6 +577,8 @@ export class AgenticTracesComponent implements OnInit, OnDestroy {
         sidebarCollapsed: this.workspace.sidebarCollapsed(),
         panelCollapsed: this.panelCollapsed(),
         sidebarFilter: this.workspace.sidebarFilter(),
+        note: this.cohortNote(),
+        descriptions: this.workspace.activeUrlDescriptions(),
       }, this.embedState.isEmbedRoute());
     });
     // Show the workspace's selected traces, keeping any row order the user dragged.
@@ -654,6 +665,7 @@ export class AgenticTracesComponent implements OnInit, OnDestroy {
     this.workspace.sidebarCollapsed.set(uiConfig.sidebarCollapsed);
     this.panelCollapsed.set(uiConfig.panelCollapsed);
     this.workspace.sidebarFilter.set(uiConfig.sidebarFilter);
+    this.cohortNote.set(uiConfig.note);
     this.layersService.applyUrlLayers(
       uiConfig.presets,
       uiConfig.searches,
@@ -686,6 +698,9 @@ export class AgenticTracesComponent implements OnInit, OnDestroy {
 
     try {
       await this.workspace.init(refs);
+      if (uiConfig.descriptions.length > 0) {
+        this.workspace.applyUrlDescriptions(uiConfig.descriptions);
+      }
     } finally {
       this.urlParamService.clearSearchParams([
         'ds',

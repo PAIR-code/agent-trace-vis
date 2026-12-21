@@ -236,6 +236,7 @@ export class TraceLoaderService {
     return {
       id: traceId,
       title: title,
+      ...(ext.description ? { description: ext.description } : {}),
       steps: parsedSteps,
       metadata: traceData.metadata,
       agents: agentList,

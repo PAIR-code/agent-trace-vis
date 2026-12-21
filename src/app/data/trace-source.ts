@@ -49,6 +49,8 @@ export interface ExampleSummary {
   /** Position in the dataset; used to load and to link to the example. */
   index: number;
   title: string;
+  /** Optional carried summary of the trace (from metadata/outcome description or URL). */
+  description?: string;
   /** The trace's own id, shown under the title when it differs. */
   id?: string;
   /** ISO timestamp of the trace's start. */

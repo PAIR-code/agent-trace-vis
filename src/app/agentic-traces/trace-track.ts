@@ -112,6 +112,24 @@ export class TraceTrackComponent {
 
   readonly annotationHeight = ANNOTATION_BAR_HEIGHT;
 
+  /** Primary row label: carried description when present (unless explicitly renamed), else prompt title. */
+  rowLabel = computed(() => {
+    const t = this.trace();
+    if (t.renamed) return t.title;
+    const desc = t.description?.replace(/\s+/g, ' ').trim();
+    return desc || t.title;
+  });
+
+  /** Hover tooltip: shows the carried description and raw prompt together when they differ. */
+  rowTooltip = computed(() => {
+    const t = this.trace();
+    const desc = t.description?.trim();
+    if (desc && desc !== t.title) {
+      return `${desc}\n\nPrompt: ${t.title}`;
+    }
+    return t.title;
+  });
+
   /** Left offset where this trace's timeline starts (subagents start at their branch x). */
   traceStartX = computed(() => {
     const parentX = this.trace().parent?.x;

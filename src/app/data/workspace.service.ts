@@ -31,6 +31,7 @@ import { TraceEntry } from '../agentic-traces/layout-types';
 import { hashString } from '../agentic-traces/layout-utils';
 import { TraceRecord } from '../agentic-traces/trace';
 import { TraceLoaderService } from '../agentic-traces/trace-loader.service';
+import type { TraceDescriptionSpec } from '../agentic-traces/url-config';
 import { TELEMETRY_TRACKER } from '../shared/telemetry.service';
 import { DatasetRef, coalesceDatasetRefs, formatDatasetRef } from './dataset-refs';
 import { DatasetInfo, ExampleSummary, TRACE_SOURCES, TraceSource } from './trace-source';
@@ -94,6 +95,25 @@ export class WorkspaceService {
   private readonly entryOrigin = new Map<string, { key: string; index: number }>();
   /** In-flight `addDataset` operations keyed by `<sourceId>:<datasetId>` to prevent concurrent races. */
   private readonly inflightAdds = new Map<string, { promise: Promise<void>; pendingSelect: number[] }>();
+  /** `<datasetKey>#<index>` -> description override supplied via `desc=` URL params. */
+  private readonly urlDescriptions = signal<ReadonlyMap<string, string>>(new Map());
+  /** Live `desc=` specs aligned with the currently selected root traces for URL sharing. */
+  readonly activeUrlDescriptions = computed<TraceDescriptionSpec[]>(() => {
+    const selected = this.selectedEntries();
+    const descMap = this.urlDescriptions();
+    if (selected.length === 0 || descMap.size === 0) return [];
+    const selectedIds = new Set(selected.map(e => e.id));
+    const roots = selected.filter(e => !e.parentId || !selectedIds.has(e.parentId));
+    const targets = roots.length > 0 ? roots : selected;
+    const specs: TraceDescriptionSpec[] = [];
+    for (let i = 0; i < targets.length; i++) {
+      const origin = this.entryOrigin.get(targets[i].id);
+      if (!origin) continue;
+      const text = descMap.get(`${origin.key}#${origin.index}`);
+      if (text) specs.push({ index: i, text });
+    }
+    return specs;
+  });
   private renames: Record<string, string> = loadRenames();
 
   source(sourceId: string): TraceSource | undefined {
@@ -270,12 +290,18 @@ export class WorkspaceService {
     if (!ds) return;
     this.telemetry?.trackEvent('dataset_removed', { source_id: ds.sourceId });
     this.source(ds.sourceId)?.onRemove?.(ds.datasetId);
+    let nextUrlDescs: Map<string, string> | null = null;
     for (const [entryKey, entry] of this.entries) {
       if (entryKey.startsWith(`${key}#`)) {
         this.entries.delete(entryKey);
         this.entryOrigin.delete(entry.id);
+        if (this.urlDescriptions().has(entryKey)) {
+          nextUrlDescs ??= new Map(this.urlDescriptions());
+          nextUrlDescs.delete(entryKey);
+        }
       }
     }
+    if (nextUrlDescs) this.urlDescriptions.set(nextUrlDescs);
     this.datasets.update(list => list.filter(d => d.key !== key));
     this.recompute();
   }
@@ -342,14 +368,55 @@ export class WorkspaceService {
     this.renames = { ...this.renames, [entryKey]: trimmed };
     saveRenames(this.renames);
     const entry = this.entries.get(entryKey);
-    if (entry) entry.title = trimmed;
+    if (entry) {
+      entry.title = trimmed;
+      entry.renamed = true;
+    }
     this.patchExample(origin.key, origin.index, { title: trimmed });
     this.recompute();
+  }
+
+  /** Applies URL `desc=` description overrides to the currently selected top-level traces. */
+  applyUrlDescriptions(specs: readonly TraceDescriptionSpec[]): void {
+    if (specs.length === 0) return;
+    const selected = this.selectedEntries();
+    if (selected.length === 0) return;
+    const selectedIds = new Set(selected.map(e => e.id));
+    const roots = selected.filter(e => !e.parentId || !selectedIds.has(e.parentId));
+    const targets = roots.length > 0 ? roots : selected;
+    const nextUrlDescs = new Map(this.urlDescriptions());
+    let changed = false;
+    for (const spec of specs) {
+      const text = spec.text.trim();
+      if (!text) continue;
+      const target = targets[spec.index];
+      if (!target) continue;
+      const origin = this.entryOrigin.get(target.id);
+      if (!origin) continue;
+      const entryKey = `${origin.key}#${origin.index}`;
+      nextUrlDescs.set(entryKey, text);
+      target.description = text;
+      if (target.data) target.data.description = text;
+      this.patchExample(origin.key, origin.index, { description: text });
+      changed = true;
+    }
+    if (changed) {
+      this.urlDescriptions.set(nextUrlDescs);
+      this.recompute();
+    }
   }
 
   /** Example title shown in the sidebar, with any rename applied. */
   titleOf(key: string, example: ExampleSummary): string {
     return this.renames[`${key}#${example.index}`] ?? example.title;
+  }
+
+  /** Primary label shown in the sidebar: browser rename, else carried description, else prompt title. */
+  displayTitleOf(key: string, example: ExampleSummary): string {
+    const renamed = this.renames[`${key}#${example.index}`];
+    if (renamed) return renamed;
+    const desc = example.description?.replace(/\s+/g, ' ').trim();
+    return desc || example.title;
   }
 
   /** Fetches and parses the traces at `indices` that aren't loaded yet. */
@@ -395,15 +462,25 @@ export class WorkspaceService {
     const start = data.steps[0]?.timestamp;
     const rename = this.renames[entryKey];
     if (rename) data.title = rename;
+    const description = this.urlDescriptions().get(entryKey) ?? data.description;
+    if (description) data.description = description;
     this.entries.set(entryKey, {
       id: data.id,
       title: rename ?? data.title,
+      ...(description ? { description } : {}),
+      ...(rename ? { renamed: true } : {}),
       file: '',
       data,
       agents: data.agents || [],
       date: start ? new Date(start).toLocaleDateString([], { month: 'short', day: 'numeric' }) : undefined,
     });
     this.entryOrigin.set(data.id, { key, index });
+    if (description) {
+      const existing = this.dataset(key)?.examples.find(e => e.index === index);
+      if (existing && !existing.description) {
+        this.patchExample(key, index, { description });
+      }
+    }
   }
 
   private datasetEntries(key: string): TraceEntry[] {

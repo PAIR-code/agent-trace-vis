@@ -151,12 +151,24 @@ export interface TraceVisMetadata {
    * Missing or invalid entries use best-effort tool-name inference.
    */
   tool_kinds?: Record<string, ToolKind>;
+
+  /**
+   * Optional human- or model-written summary of the trace (for example, why a
+   * run succeeded or failed). Shown as the primary row and sidebar label when
+   * present, while keeping the raw task prompt on hover and in turn 1.
+   */
+  description?: string;
 }
 
 /** Typed, null-safe access to the extension keys of a record's metadata. */
-export function traceExtensions(record: Pick<TraceRecord, 'metadata'>) {
+export function traceExtensions(record: Pick<TraceRecord, 'metadata' | 'outcome'>) {
   const meta: TraceVisMetadata = (record.metadata ?? {}) as TraceVisMetadata;
   const str = (v: unknown) => (typeof v === 'string' ? v : undefined);
+  const trimmedStr = (v: unknown) => {
+    if (typeof v !== 'string') return undefined;
+    const t = v.trim();
+    return t.length > 0 ? t : undefined;
+  };
   const rec = <T>(v: unknown): Record<string, T> =>
     v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, T>) : {};
   const stepTiming = rec<StepTiming>(meta.step_timing);
@@ -186,6 +198,7 @@ export function traceExtensions(record: Pick<TraceRecord, 'metadata'>) {
     },
     team: parseTeam(meta.team),
     messages: parseMessages(meta.agent_messages),
+    description: trimmedStr(meta.description) ?? trimmedStr(record.outcome?.description),
   };
 }
 

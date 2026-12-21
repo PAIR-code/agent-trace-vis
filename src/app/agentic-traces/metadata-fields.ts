@@ -36,7 +36,7 @@ export const MAX_CATEGORIES = 40;
 const STRUCTURAL_KEYS = new Set([
   'parent_trace_id', 'parent_tool_call_id', 'subagent_role', 'subagent_refs', 'team_id',
   'tool_kinds', 'step_timing', 'tool_timing', 'artifact_dirs', 'agent_messages', 'agent_colors',
-  'reasoning_tokens', 'turn_token_usage',
+  'reasoning_tokens', 'turn_token_usage', 'description',
 ]);
 
 /**

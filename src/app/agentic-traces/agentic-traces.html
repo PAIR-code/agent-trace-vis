@@ -146,6 +146,12 @@
          title="Open in full Agent Trace Vis">
         Open in Agent Trace Vis &#8599;
       </a>
+      <!-- Optional cohort context banner from `note=` URL param -->
+      <div class="cohort-note-banner" *ngIf="cohortNote() as note" [class.in-embed]="embedState.embed()">
+        <span class="cohort-note-text">{{ note }}</span>
+        <button type="button" class="cohort-note-dismiss" title="Dismiss note" aria-label="Dismiss note"
+                (click)="cohortNote.set(null)">&times;</button>
+      </div>
       <!-- No results banner -->
       <div class="no-results-banner" *ngIf="layersService.noResultsLayers().length > 0">
         No matches found for:
@@ -399,12 +405,16 @@
         (jumpToStart)="onJumpToStart()"
         (jumpToEnd)="onJumpToEnd()"
         (overlayClick)="null"
-        [topTemplate]="activeSearchReports().length > 0 ? searchReportsTpl : null">
+        [topTemplate]="(activeTraceDescription() || activeSearchReports().length > 0) ? panelTopTpl : null">
       </app-conversation-viewer>
 
-      <!-- Side panel: the active trace's report from each enabled semantic search -->
-      <ng-template #searchReportsTpl>
-        <div class="search-reports">
+      <!-- Side panel top content: carried trace description card and/or enabled semantic search reports -->
+      <ng-template #panelTopTpl>
+        <div class="trace-description-card" *ngIf="activeTraceDescription() as desc">
+          <div class="trace-description-label">Trace description</div>
+          <div class="trace-description-text">{{ desc }}</div>
+        </div>
+        <div class="search-reports" *ngIf="activeSearchReports().length > 0">
           <div class="search-reports-title">Search reports</div>
           <div class="search-report-card" *ngFor="let r of activeSearchReports()"
                [id]="'search-report-' + r.layerId"
@@ -424,8 +434,8 @@
               </ng-container>
             </div>
           </div>
-          <div class="search-reports-title conversation-title">Conversation</div>
         </div>
+        <div class="search-reports-title conversation-title">Conversation</div>
       </ng-template>
     </div>
     </ng-container>

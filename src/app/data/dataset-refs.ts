@@ -35,6 +35,26 @@ export function formatDatasetRef(ref: DatasetRef): string {
 }
 
 /**
+ * Returns true when the trailing `:N` on an `s2` `@...` dataset ref is a
+ * record-number coordinate (`@seqA:5`, `@seqA:5,seqB:1`, `/s2/x@seqA:5`) rather
+ * than a `:indices` suffix (`@seqA:5:0`, `@seqA:5,seqB:1:0-1`).
+ */
+function isS2RecordNumberSuffix(
+  sourceId: string,
+  beforeLastColon: string,
+  tail: string,
+): boolean {
+  if (sourceId.toLowerCase() !== 's2' || !/^\d+$/.test(tail)) return false;
+  const atIdx = beforeLastColon.indexOf('@');
+  if (atIdx < 0) return false;
+  const afterAt = beforeLastColon.slice(atIdx + 1);
+  const lastCoord = afterAt.split(/,|%2c/i).pop() ?? '';
+  return (
+    lastCoord.length > 0 && !lastCoord.includes(':') && !/%3a/i.test(lastCoord)
+  );
+}
+
+/**
  * Parses one `ds` URL parameter value; null if malformed.
  *
  * Supports both URI-encoded dataset IDs (`s2:123%3Aspark_samples:0,1`) and
@@ -53,13 +73,14 @@ export function parseDatasetRef(value: string): DatasetRef | null {
   let indices: number[] = [];
 
   if (lastColon > 0) {
+    const beforeLastColon = rest.slice(0, lastColon);
     const tail = rest.slice(lastColon + 1);
     if (tail === '') {
-      rawDatasetId = rest.slice(0, lastColon);
-    } else {
+      rawDatasetId = beforeLastColon;
+    } else if (!isS2RecordNumberSuffix(sourceId, beforeLastColon, tail)) {
       const parsed = parseIndices(tail);
       if (parsed !== null) {
-        rawDatasetId = rest.slice(0, lastColon);
+        rawDatasetId = beforeLastColon;
         indices = parsed;
       }
     }

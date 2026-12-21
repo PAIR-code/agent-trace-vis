@@ -62,6 +62,8 @@ export const MANAGED_URL_PARAM_KEYS: readonly string[] = [
   'legend',
   'sidebar',
   'filter',
+  'note',
+  'desc',
 ];
 
 /** Legacy alias query parameter keys accepted on read and stripped after migration. */
@@ -82,6 +84,13 @@ export const LEGACY_CONFIG_PARAM_ALIASES: readonly string[] = [
 export interface CustomSearchSpec {
   mode: 'fuzzy' | 'semantic';
   query: string;
+}
+
+/** Per-trace description override parsed from a `desc` URL parameter. */
+export interface TraceDescriptionSpec {
+  /** 0-based position in the initial selected top-level traces. */
+  index: number;
+  text: string;
 }
 
 /** Complete set of URL-backed UI configuration settings for `AgenticTracesComponent`. */
@@ -117,6 +126,10 @@ export interface UrlUiConfig {
   /** The trace conversation panel on the right is minimized. */
   panelCollapsed: boolean;
   sidebarFilter: string;
+  /** Optional cohort context note shown in a banner above the timeline (`note=`). */
+  note: string | null;
+  /** Optional per-trace description overrides (`desc=`), keyed by 0-based initial selection position. */
+  descriptions: TraceDescriptionSpec[];
 }
 
 /** Returns the default UI configuration matching an unadorned app load (or embed route). */
@@ -147,6 +160,8 @@ export function defaultUrlUiConfig(embed = false): UrlUiConfig {
     sidebarCollapsed: false,
     panelCollapsed: false,
     sidebarFilter: '',
+    note: null,
+    descriptions: [],
   };
 }
 
@@ -325,6 +340,48 @@ function parseCustomSearches(
   return out;
 }
 
+function parseTraceDescriptions(
+  rawValues: readonly string[],
+): TraceDescriptionSpec[] {
+  const byIndex = new Map<number, string>();
+  let nextPositional = 0;
+  for (const raw of rawValues) {
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    const indexed = /^(\d+):([\s\S]*)$/.exec(trimmed);
+    if (indexed) {
+      const idx = Number(indexed[1]);
+      const text = indexed[2].trim();
+      if (text) {
+        byIndex.set(idx, text);
+      }
+    } else {
+      while (byIndex.has(nextPositional)) nextPositional++;
+      byIndex.set(nextPositional, trimmed);
+      nextPositional++;
+    }
+  }
+  return [...byIndex.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([index, text]) => ({ index, text }));
+}
+
+function serializeTraceDescriptions(
+  descriptions: readonly TraceDescriptionSpec[],
+): string[] | null {
+  const cleaned = descriptions
+    .map(d => ({ index: d.index, text: d.text.trim() }))
+    .filter(d => d.index >= 0 && Number.isInteger(d.index) && d.text.length > 0)
+    .sort((a, b) => a.index - b.index);
+  if (cleaned.length === 0) return null;
+  const isContiguousAndSafe = cleaned.every(
+    (d, i) => d.index === i && !/^\d+:/.test(d.text),
+  );
+  return isContiguousAndSafe
+    ? cleaned.map(d => d.text)
+    : cleaned.map(d => `${d.index}:${d.text}`);
+}
+
 /** Parses all UI configuration parameters from a merged query parameter map. */
 export function parseUrlUiConfig(
   params: ReadonlyMap<string, readonly string[]>,
@@ -387,6 +444,8 @@ export function parseUrlUiConfig(
     sidebarCollapsed: sidebarState.sidebarCollapsed,
     panelCollapsed: panelState.panelCollapsed,
     sidebarFilter: getParamFromMap(params, ['filter']) ?? '',
+    note: (getParamFromMap(params, ['note']) ?? '').trim() || null,
+    descriptions: parseTraceDescriptions(getParamValuesFromMap(params, ['desc'])),
   };
 }
 
@@ -478,6 +537,8 @@ export function serializeUrlUiConfig(
     sidebar: sidebarParam,
     panel: panelParam,
     filter: config.sidebarFilter.trim() ? config.sidebarFilter.trim() : null,
+    note: config.note?.trim() ? config.note.trim() : null,
+    desc: serializeTraceDescriptions(config.descriptions),
   };
 }
 
